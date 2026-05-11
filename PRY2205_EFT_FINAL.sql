@@ -1,0 +1,152 @@
+/* =====================================================
+   CASO 1
+   CREACION DE ROLES Y USUARIOS
+===================================================== */
+
+CREATE ROLE PRY2205_ROL_D;
+CREATE ROLE PRY2205_ROL_C;
+
+CREATE USER PRY2205_EFT_DES
+IDENTIFIED BY OracleSegura123;
+
+CREATE USER PRY2205_EFT_CON
+IDENTIFIED BY OracleSegura123;
+
+GRANT CONNECT TO PRY2205_EFT_DES;
+GRANT CONNECT TO PRY2205_EFT_CON;
+
+GRANT PRY2205_ROL_D TO PRY2205_EFT_DES;
+GRANT PRY2205_ROL_C TO PRY2205_EFT_CON;
+
+
+/* =====================================================
+   CASO 2
+   SYNONYMS Y PRIVILEGIOS
+===================================================== */
+
+CREATE OR REPLACE SYNONYM DEUDOR
+FOR ADMIN.DEUDOR;
+
+CREATE OR REPLACE SYNONYM OCUPACION
+FOR ADMIN.OCUPACION;
+
+CREATE OR REPLACE SYNONYM TARJETA_DEUDOR
+FOR ADMIN.TARJETA_DEUDOR;
+
+CREATE OR REPLACE SYNONYM CUOTA_TARJETAS
+FOR ADMIN.CUOTA_TARJETAS;
+
+
+GRANT SELECT ON ADMIN.DEUDOR TO PRY2205_EFT_CON;
+GRANT SELECT ON ADMIN.OCUPACION TO PRY2205_EFT_CON;
+GRANT SELECT ON ADMIN.TARJETA_DEUDOR TO PRY2205_EFT_CON;
+GRANT SELECT ON ADMIN.CUOTA_TARJETAS TO PRY2205_EFT_CON;
+
+
+/* =====================================================
+   CASO 3
+   CREACION VIEW
+===================================================== */
+
+CREATE OR REPLACE VIEW VW_ANALISIS_DEUDORES_PERIODO AS
+
+SELECT
+    d.NUMRUN || '-' || d.DVRUN AS RUT_DEUDOR,
+
+    INITCAP(
+        d.PNOMBRE || ' ' ||
+        d.APPATERNO || ' ' ||
+        d.APMATERNO
+    ) AS NOMBRE_DEUDOR,
+
+    COUNT(c.NRO_CUOTA) AS TOTAL_CUOTAS,
+
+    ROUND(AVG(c.VALOR_CUOTA)) AS PROMEDIO_VALOR_CUOTAS,
+
+    TO_CHAR(
+        MIN(c.FECHA_VENC_CUOTA),
+        'DD/MM/YYYY'
+    ) AS FECHA_MAS_ANTIGUA,
+
+    NVL(
+        TO_CHAR(d.FONO_CONTACTO),
+        'Sin Informacion'
+    ) AS TELEFONO,
+
+    UPPER(o.NOMBRE_PROF_OFIC) AS OCUPACION,
+
+    t.CUPO_DISP_COMPRA AS CUPO_DISP_COMPRA
+
+FROM DEUDOR d
+
+JOIN OCUPACION o
+    ON d.COD_OCUPACION = o.COD_OCUPACION
+
+JOIN TARJETA_DEUDOR t
+    ON d.NUMRUN = t.NUMRUN
+
+JOIN CUOTA_TARJETAS c
+    ON t.NRO_TARJETA = c.NRO_TARJETA
+
+WHERE UPPER(o.NOMBRE_PROF_OFIC) <> 'INGENIERO'
+
+AND EXTRACT(YEAR FROM c.FECHA_VENC_CUOTA) =
+    EXTRACT(YEAR FROM SYSDATE) - 1
+
+GROUP BY
+    d.NUMRUN,
+    d.DVRUN,
+    d.PNOMBRE,
+    d.APPATERNO,
+    d.APMATERNO,
+    d.FONO_CONTACTO,
+    o.NOMBRE_PROF_OFIC,
+    t.CUPO_DISP_COMPRA
+
+HAVING AVG(c.VALOR_CUOTA) <
+(
+    SELECT MAX(PROMEDIO_GENERAL)
+    FROM
+    (
+        SELECT AVG(VALOR_CUOTA) AS PROMEDIO_GENERAL
+        FROM CUOTA_TARJETAS
+        GROUP BY NRO_TARJETA
+    )
+)
+
+ORDER BY
+    TOTAL_CUOTAS ASC,
+    CUPO_DISP_COMPRA ASC;
+
+
+/* =====================================================
+   VALIDACIONES
+===================================================== */
+
+SHOW USER;
+
+SELECT *
+FROM VW_ANALISIS_DEUDORES_PERIODO;
+
+
+
+/* =====================================================
+   CASO 3.1
+   VALIDACION USUARIO DESARROLLADOR
+===================================================== */
+
+SHOW USER;
+
+SELECT *
+FROM VW_ANALISIS_DEUDORES_PERIODO;
+
+
+/* =====================================================
+   CASO 3.2
+   VALIDACION USUARIO CONSULTA
+===================================================== */
+
+SHOW USER;
+
+SELECT *
+FROM VW_ANALISIS_DEUDORES_PERIODO;
